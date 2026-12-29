@@ -1,0 +1,18 @@
+menu "Project Audio"
+
+    config PROJ_AUDIO_SAMPLE_RATE
+        int "Audio sample rate (Hz)"
+        range 8000 48000
+        default 16000
+        help
+            采集与回放共用采样率。v0.1 基本功能使用 16 kHz / 16 bit / 单声道。
+
+    config PROJ_AUDIO_RECORD_SECONDS
+        int "Max record duration (seconds)"
+        range 1 8
+        default 2
+        help
+            单次按键录音的最长时长，决定静态录音缓冲大小（默认 16000*2*2 = 64 KB）。
+            缓冲在启动期静态分配，运行期不再申请内存。
+
+endmenu

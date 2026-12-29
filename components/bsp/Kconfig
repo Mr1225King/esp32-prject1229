@@ -1,0 +1,81 @@
+menu "Project Board (BSP)"
+
+    config PROJ_BOARD_NAME
+        string "Board name"
+        default "generic-esp32s3"
+        help
+            板型标识，仅用于启动日志与后续板型差异扩展。
+            新增板型时建议在 bsp 内增加对应 Kconfig choice 与引脚默认值。
+
+    menu "Pins & electrical (TODO(确认项)：以下默认值仅适配通用 ESP32-S3 开发板，打板前必须逐项核对)"
+
+        config PROJ_STATUS_LED_GPIO
+            int "Status LED GPIO"
+            range 0 48
+            default 2
+            help
+                状态指示 LED 引脚。默认 GPIO2；若使用板载 WS2812 需改为对应引脚并替换 LED 驱动。
+
+        config PROJ_STATUS_LED_ACTIVE_LEVEL
+            int "Status LED active level (1=high, 0=low)"
+            range 0 1
+            default 1
+            help
+                LED 点亮时的 GPIO 电平：高电平点亮填 1，低电平点亮填 0。
+
+        config PROJ_USER_BUTTON_GPIO
+            int "User button GPIO"
+            range 0 48
+            default 0
+            help
+                用户按键引脚。默认 GPIO0（开发板 BOOT 键，低电平有效）。
+                注意 GPIO0 为启动 strapping 引脚，上电时按住会进入下载模式；
+                正式板请改到普通 GPIO。
+
+        config PROJ_USER_BUTTON_ACTIVE_LEVEL
+            int "User button active level (1=high, 0=low)"
+            range 0 1
+            default 0
+            help
+                按键按下时的 GPIO 电平：低电平有效填 0（内部上拉），高电平有效填 1（内部下拉）。
+
+        config PROJ_USER_BUTTON_DEBOUNCE_MS
+            int "User button debounce time (ms)"
+            range 5 200
+            default 30
+            help
+                按键电平需保持稳定该时长才被确认，过滤机械抖动。
+
+        config PROJ_MIC_I2S_BCLK_GPIO
+            int "Mic I2S BCLK GPIO"
+            range 0 48
+            default 4
+
+        config PROJ_MIC_I2S_WS_GPIO
+            int "Mic I2S WS/LRCK GPIO"
+            range 0 48
+            default 5
+
+        config PROJ_MIC_I2S_DIN_GPIO
+            int "Mic I2S DIN GPIO (ESP32 input <- mic data out)"
+            range 0 48
+            default 6
+
+        config PROJ_SPK_I2S_BCLK_GPIO
+            int "Speaker I2S BCLK GPIO"
+            range 0 48
+            default 15
+
+        config PROJ_SPK_I2S_WS_GPIO
+            int "Speaker I2S WS/LRCK GPIO"
+            range 0 48
+            default 16
+
+        config PROJ_SPK_I2S_DOUT_GPIO
+            int "Speaker I2S DOUT GPIO (ESP32 output -> amp DIN)"
+            range 0 48
+            default 7
+
+    endmenu
+
+endmenu

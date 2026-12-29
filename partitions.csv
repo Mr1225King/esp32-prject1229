@@ -1,0 +1,11 @@
+# 分区表：4 MB Flash 安全基线，无 factory 分区，首刷即写入 ota_0
+# OTA 升级写入另一槽位 ota_1，支持 bootloader 回滚（CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE）
+# 模组 Flash 容量确认后（如 16 MB）可扩大 ota 槽位，需同步执行 idf.py erase-flash
+#
+# Name,     Type, SubType,  Offset,   Size,     Flags
+nvs,        data, nvs,      0x9000,   0x4000,
+otadata,    data, ota,      0xD000,   0x2000,
+phy_init,   data, phy,      0xF000,   0x1000,
+ota_0,      app,  ota_0,    0x10000,  0x180000,
+ota_1,      app,  ota_1,    0x190000, 0x180000,
+storage,    data, spiffs,   0x310000, 0xF0000,
