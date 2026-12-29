@@ -33,3 +33,9 @@ Thumbs.db
 
 # ---- 本地私密配置 ----
 .env
+
+# node依赖包
+node_modules/
+npm-debug.log*
+package-lock.json
+yarn.lock
