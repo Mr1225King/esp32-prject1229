@@ -1,6 +1,7 @@
 #include "drv_led.h"
 
 #include "driver/gpio.h"
+#include "soc/soc_caps.h"
 
 static int s_gpio = -1;
 static int s_on_level = 1;
@@ -33,7 +34,7 @@ static uint32_t s_half_period_ms(drv_led_pattern_t pattern)
 
 esp_err_t drv_led_init(int gpio_num, int active_level)
 {
-    if (gpio_num < 0 || gpio_num > 48) {
+    if (gpio_num < 0 || gpio_num >= SOC_GPIO_PIN_COUNT) {
         return ESP_ERR_INVALID_ARG;
     }
 

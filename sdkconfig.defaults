@@ -1,5 +1,5 @@
 # ESP-IDF v5.4 默认配置（勿提交 idf.py 生成的 sdkconfig）
-CONFIG_IDF_TARGET="esp32s3"
+CONFIG_IDF_TARGET="esp32c3"
 
 # Flash 与分区：4 MB 基线，自定义 OTA 分区表
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y

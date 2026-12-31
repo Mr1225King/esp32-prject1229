@@ -7,13 +7,15 @@
 
 /*
  * 硬件映射（默认值见 components/bsp/Kconfig，均为 TODO(确认项)）：
- *   I2S_NUM_0 仅 RX：BCLK/WS 输出给麦克风，DIN 接收麦克风数据（如 INMP441）
- *   I2S_NUM_1 仅 TX：BCLK/WS/DOUT 输出给功放（如 MAX98357A）
- * 两路独立时钟，避免单控制器全双工下 mic/功放时钟约束互相牵制。
+ *   ESP32-C3 仅有 1 个 I2S 控制器（I2S_NUM_0），其 I2S 硬件为 v2 版本，支持在
+ *   同一控制器上分别注册 RX/TX 两个 simplex 通道，各自使用独立的时钟与 GPIO。
+ *   I2S_NUM_0 RX：BCLK/WS 输出给麦克风，DIN 接收麦克风数据（如 INMP441）
+ *   I2S_NUM_0 TX：BCLK/WS/DOUT 输出给功放（如 MAX98357A）
+ * 两路独立时钟与引脚，避免全双工共享时钟下 mic/功放时钟约束互相牵制。
  */
 
 #define AUDIO_I2S_MIC_PORT I2S_NUM_0
-#define AUDIO_I2S_SPK_PORT I2S_NUM_1
+#define AUDIO_I2S_SPK_PORT I2S_NUM_0
 #define AUDIO_IO_TIMEOUT_MS 200
 
 static const char *TAG = "audio";

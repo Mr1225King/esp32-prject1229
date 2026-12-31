@@ -2,6 +2,7 @@
 
 #include <stdbool.h>
 #include "driver/gpio.h"
+#include "soc/soc_caps.h"
 
 static int s_gpio = -1;
 static int s_active_level = 0;
@@ -19,7 +20,7 @@ static bool s_read_pressed(void)
 
 esp_err_t drv_button_init(int gpio_num, int active_level, uint32_t debounce_ms)
 {
-    if (gpio_num < 0 || gpio_num > 48 || debounce_ms == 0) {
+    if (gpio_num < 0 || gpio_num >= SOC_GPIO_PIN_COUNT || debounce_ms == 0) {
         return ESP_ERR_INVALID_ARG;
     }
 
