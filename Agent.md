@@ -1,14 +1,14 @@
-# Agent.md — ESP32-S3 语音交互机
+# Agent.md — ESP32-C3 语音交互机
 
 > 本文件同时承担两件事：**项目说明**（这个产品是什么、怎么搭、怎么编）与 **AI 编码助手工作约定**（在本仓库里改代码必须遵守的规则）。
 >
-> 当前仓库已落地 v0.1 基本功能（ESP-IDF v5.4 / ESP32-S3）：按键触发 I2S 录音 → 松开原样回放，带 LED 状态指示，双 OTA 分区与启动确认/回滚就绪。源码见 `components/`、`main/`、`tests/`；硬件引脚仍为 ⚠️ 拟定默认值（可通过 menuconfig 修改），不得当作已确认规格引用。
+> 当前仓库已落地 v0.1 基本功能（ESP-IDF v5.4 / ESP32-C3）：按键触发 I2S 录音 → 松开原样回放，带 LED 状态指示，双 OTA 分区与启动确认/回滚就绪。源码见 `components/`、`main/`、`tests/`；硬件引脚仍为 ⚠️ 拟定默认值（可通过 menuconfig 修改），不得当作已确认规格引用。
 
 ---
 
 ## 1. 项目定位
 
-一套以 **ESP32-S3** 为核心的语音交互终端：本地唤醒词触发 → 采集人声 → 语音识别 → 对话理解 → 语音合成播报，形成"说完就答"的闭环；断网时保留基础本地指令能力。
+一套以 **ESP32-C3** 为核心的语音交互终端：本地唤醒词触发 → 采集人声 → 语音识别 → 对话理解 → 语音合成播报，形成"说完就答"的闭环；断网时保留基础本地指令能力。
 
 设计取向是**低成本、可离线起步、可平滑接入云端**，而不是追求极致音质的通用声卡。
 
@@ -33,22 +33,23 @@
 
 以下为拟定配置，**采购/打板前必须逐项确认**：
 
-- **主控**：ESP32-S3（Xtensa LX7 双核，240 MHz），模组型号待定（需含 PSRAM，建议 8 MB PSRAM + 16 MB Flash）
+- **主控**：ESP32-C3（RISC-V 单核，最高 160 MHz），模组型号待定（无 PSRAM，建议 4 MB Flash，如 ESP32-C3-MINI-1）
 - **麦克风**：数字 MEMS（I2S/PDM）单麦或双麦阵列，双麦用于 AEC 参考与定向拾音
 - **扬声器**：I2S 输出 → 功放 IC → 扬声器，需预留回采通路给 AEC
 - **存储**：Flash 分区表划分 `factory` / `ota_0` / `ota_1` / `nvs` / `spiffs`
 - **供电**：USB-C 5 V 输入，是否引入 PD 协商待定
 - **调试**：USB-Serial-JTAG（免外置调试器），保留 UART0 日志口
+- **可用 GPIO**：共 GPIO0–GPIO21；需避开 strapping 引脚 GPIO2/8/9（GPIO8 与 GPIO9 不可同时为低，GPIO9 决定启动模式）、模组内置 Flash 占用的 GPIO12–17、USB Serial/JTAG 占用的 GPIO18/19、UART0 占用的 GPIO20/21
 - **扩展**：预留至少 1 路 I2C 与 2 个 GPIO 给外设
 
 **当前代码默认引脚**（均在 `components/bsp/Kconfig`，menuconfig 可改；纯属 ⚠️ 拟定值，仅保证能编译，尚未上板核对）：
 
 | 功能 | 默认 GPIO | 有效电平 / 说明 |
 |---|---|---|
-| 状态 LED | 2 | 高电平点亮，普通 GPIO LED（非 WS2812） |
-| 用户按键 | 0 | 低电平有效（内部上拉）；GPIO0 为 strapping 引脚，正式板需换普通 GPIO |
+| 状态 LED | 3 | 高电平点亮，普通 GPIO LED（非 WS2812） |
+| 用户按键 | 9 | 低电平有效（内部上拉）；GPIO9 为 strapping 引脚，上电/复位时按住会进入下载模式，正式板需换普通 GPIO |
 | 麦克风 I2S（I2S0 RX） | BCLK=4, WS=5, DIN=6 | 标准 Philips 模式，适合 INMP441 类数字麦 |
-| 功放 I2S（I2S1 TX） | BCLK=15, WS=16, DOUT=7 | 标准 Philips 模式，适合 MAX98357A 类功放 |
+| 功放 I2S（I2S0 TX） | BCLK=10, WS=1, DOUT=7 | 标准 Philips 模式，适合 MAX98357A 类功放；C3 仅 1 个 I2S 控制器，RX/TX 为同一控制器上的两个独立 simplex 通道（时钟与引脚各自独立） |
 | 音频格式 | — | 16 kHz / 16 bit / 单声道，单次最长 2 s（录音缓存 64 KB 静态分配） |
 
 Flash 分区（`partitions.csv`，按 4 MB Flash 的安全基线）：`nvs 16K` + `otadata 8K` + `phy_init 4K` + `ota_0 1536K` + `ota_1 1536K` + `storage 960K`，无 factory 分区，首刷直接进 `ota_0`。模组确认为 16 MB 后可扩大 OTA 槽位，变更分区表后必须 `idf.py erase-flash`。
@@ -75,7 +76,7 @@ components/
   bsp/         Kconfig 引脚集中定义、board_pins.h、bsp_init()
   drv_led/     单路 GPIO 状态 LED（非阻塞闪烁）
   drv_button/  单路 GPIO 按键（轮询 + 软件消抖）
-  audio/       audio_hal 接口 + I2S 标准模式实现（I2S0 RX 麦克风 / I2S1 TX 功放）
+  audio/       audio_hal 接口 + I2S 标准模式实现（I2S0 双 simplex 通道：RX 麦克风 / TX 功放）
   ota_svc/     OTA 分区/版本信息、启动确认、失败回滚
 main/          入口：外设初始化 → 状态机事件循环 → 录音/回放推进
 tests/host/    主机端单元测试（app_core 状态机）
@@ -124,7 +125,7 @@ AEC 参考信号必须取自**实际播放数据**，而非 TTS 文本或解码�
 
 ### 4.2 纯文档之外的可验证手段
 
-- 固件编译：`idf.py build`（ESP-IDF v5.4.3 / esp32s3）
+- 固件编译：`idf.py build`（ESP-IDF v5.4.3 / esp32c3）
 - 主机端单元测试：`pwsh tests/host/run_tests.ps1`（MinGW gcc，覆盖 `app_core` 全状态×全事件迁移矩阵）
 - 上板验证（尚未执行，需硬件）：烧录后按按键观察 LED 状态与录音回放，串口日志关键字 `state: IDLE -> RECORDING` / `playback N bytes`
 
@@ -141,7 +142,7 @@ AEC 参考信号必须取自**实际播放数据**，而非 TTS 文本或解码�
 
 ```powershell
 # 首次
-idf.py set-target esp32s3
+idf.py set-target esp32c3
 idf.py menuconfig          # 板型、分区表、唤醒词、云端地址
 
 # 日常
@@ -226,7 +227,7 @@ chore: 更新 .gitignore 忽略 Keil 产物
 
 落地前需逐项拍板，确认后把对应章节的 ⚠️ 去掉：
 
-- [ ] 模组型号 / Flash / PSRAM 容量
+- [ ] 模组型号 / Flash 容量（ESP32-C3 无 PSRAM）
 - [ ] 麦克风类型（I2S 数字 / PDM / 模拟）与数量
 - [ ] 功放型号、扬声器阻抗与额定功率
 - [ ] 云端方案：自建服务 / 第三方 ASR-TTS / 端侧离线
@@ -237,6 +238,7 @@ chore: 更新 .gitignore 忽略 Keil 产物
 
 ---
 
-**文档版本**：v0.3（2026-12-28）· 与代码同步演进，重大变更请在提交信息中注明
+**文档版本**：v0.4（2026-12-31）· 与代码同步演进，重大变更请在提交信息中注明
+**v0.4 变更**：目标芯片由 ESP32-S3 切换为 ESP32-C3（RISC-V 单核、单 I2S 控制器同端口双 simplex 通道、GPIO 0–21），更新默认引脚、Kconfig 范围与构建目标
 **v0.3 变更**：落地 v0.1 基本功能（按键录音回放 + LED 状态 + I2S 音频 HAL + OTA 双分区/启动确认/回滚），补充当前默认引脚表、分区表、源码结构与扩展点
 **v0.2 变更**：新增 8.1 两条硬性约束（改动即提交、测试先绿再交），并把第 9 节第 4 条由"可编译"升级为"测试同行"

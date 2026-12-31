@@ -1,12 +1,12 @@
-# ESP32-S3 语音交互机
+# ESP32-C3 语音交互机
 
-一套以 **ESP32-S3** 为核心的语音交互终端：目标形成「本地唤醒 → 采集人声 → 语音识别 → 对话理解 → 语音合成播报」的"说完就答"闭环，断网时保留基础本地指令能力。
+一套以 **ESP32-C3** 为核心的语音交互终端：目标形成「本地唤醒 → 采集人声 → 语音识别 → 对话理解 → 语音合成播报」的"说完就答"闭环，断网时保留基础本地指令能力。
 
 设计取向是**低成本、可离线起步、可平滑接入云端**，而不是追求极致音质的通用声卡。
 
 ## 当前状态
 
-版本 **v0.1.0**（见 [`version.txt`](version.txt)），基于 ESP-IDF v5.4 / ESP32-S3。
+版本 **v0.1.0**（见 [`version.txt`](version.txt)），基于 ESP-IDF v5.4 / ESP32-C3。
 
 已落地 v0.1 基本功能：**按键触发 I2S 录音 → 松开原样回放**，带 LED 状态指示，双 OTA 分区与启动确认/回滚就绪。
 
@@ -44,7 +44,7 @@ components/
   bsp/         Kconfig 引脚集中定义、board_pins.h、bsp_init()
   drv_led/     单路 GPIO 状态 LED（非阻塞闪烁）
   drv_button/  单路 GPIO 按键（轮询 + 软件消抖）
-  audio/       audio_hal 接口 + I2S 标准模式实现（I2S0 RX 麦克风 / I2S1 TX 功放）
+  audio/       audio_hal 接口 + I2S 标准模式实现（I2S0 双 simplex 通道：RX 麦克风 / TX 功放）
   ota_svc/     OTA 分区/版本信息、启动确认、失败回滚
 main/          入口：外设初始化 → 状态机事件循环 → 录音/回放推进
 tests/host/    主机端单元测试（app_core 状态机）
@@ -59,31 +59,32 @@ Agent.md       项目说明与 AI 编码助手工作约定
 
 以下为**拟定配置**，采购/打板前必须逐项确认，不得当作已确认规格引用：
 
-- **主控**：ESP32-S3（Xtensa LX7 双核，240 MHz），模组型号待定（需含 PSRAM，建议 8 MB PSRAM + 16 MB Flash）
+- **主控**：ESP32-C3（RISC-V 单核，最高 160 MHz），模组型号待定（无 PSRAM，建议 4 MB Flash，如 ESP32-C3-MINI-1）
 - **麦克风**：数字 MEMS（I2S/PDM）单麦或双麦阵列，双麦用于 AEC 参考与定向拾音
 - **扬声器**：I2S 输出 → 功放 IC → 扬声器，需预留回采通路给 AEC
 - **供电**：USB-C 5 V 输入，是否引入 PD 协商待定
 - **调试**：USB-Serial-JTAG（免外置调试器），保留 UART0 日志口
+- **可用 GPIO**：GPIO0–GPIO21；避开 strapping 引脚 GPIO2/8/9（GPIO8 与 GPIO9 不可同时为低）、内置 Flash 占用的 GPIO12–17、USB Serial/JTAG 占用的 GPIO18/19、UART0 占用的 GPIO20/21
 
 当前代码默认引脚（均定义在 `components/bsp/Kconfig`，可通过 menuconfig 修改；⚠️ 拟定值，尚未上板核对）：
 
 | 功能 | 默认 GPIO | 有效电平 / 说明 |
 |---|---|---|
-| 状态 LED | 2 | 高电平点亮，普通 GPIO LED（非 WS2812） |
-| 用户按键 | 0 | 低电平有效（内部上拉）；GPIO0 为 strapping 引脚，正式板需换普通 GPIO |
+| 状态 LED | 3 | 高电平点亮，普通 GPIO LED（非 WS2812） |
+| 用户按键 | 9 | 低电平有效（内部上拉）；GPIO9 为 strapping 引脚，上电/复位时按住会进入下载模式，正式板需换普通 GPIO |
 | 麦克风 I2S（I2S0 RX） | BCLK=4, WS=5, DIN=6 | 标准 Philips 模式，适合 INMP441 类数字麦 |
-| 功放 I2S（I2S1 TX） | BCLK=15, WS=16, DOUT=7 | 标准 Philips 模式，适合 MAX98357A 类功放 |
+| 功放 I2S（I2S0 TX） | BCLK=10, WS=1, DOUT=7 | 标准 Philips 模式，适合 MAX98357A 类功放；C3 仅 1 个 I2S 控制器，RX/TX 为同控制器上的两个独立 simplex 通道 |
 | 音频格式 | — | 16 kHz / 16 bit / 单声道，单次最长 2 s（录音缓存 64 KB 静态分配） |
 
 Flash 分区（`partitions.csv`，按 4 MB Flash 的安全基线）：`nvs 16K` + `otadata 8K` + `phy_init 4K` + `ota_0 1536K` + `ota_1 1536K` + `storage 960K`。无 factory 分区，首刷直接进 `ota_0`；变更分区表后**必须** `idf.py erase-flash`。
 
 ## 构建与烧录
 
-依赖 [ESP-IDF v5.4](https://docs.espressif.com/projects/esp-idf/zh_CN/v5.4/esp32s3/index.html)：
+依赖 [ESP-IDF v5.4](https://docs.espressif.com/projects/esp-idf/zh_CN/v5.4/esp32c3/index.html)：
 
 ```powershell
 # 首次
-idf.py set-target esp32s3
+idf.py set-target esp32c3
 idf.py menuconfig          # 板型、分区表、引脚等
 
 # 日常
